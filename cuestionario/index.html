@@ -54,6 +54,7 @@ p{margin:0 0 10px}
 .pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--dl);color:var(--gd);margin:4px 6px 0 0}
 .pill.v{color:var(--v)}.pill.ok{background:var(--v);color:var(--on)}.pill.bad{background:var(--badbg);color:var(--bad)}
 ul.l,ol.l{margin:6px 0 10px;padding-left:22px}ul.l li,ol.l li{margin:5px 0}
+.todo{border-top:6px solid var(--sun);margin-top:14px}.btn.big{width:100%;font-size:18px;padding:16px}
 .fase{border-top:6px solid var(--teal)}.fase>p{margin:4px 0 8px}
 .medrec{border:1.5px solid #e86f1f;border-radius:12px;padding:12px 14px;background:#fff7f0}
 .medrow{border-top:1px solid var(--line);padding:10px 0}
@@ -456,7 +457,9 @@ function home(){
    <button class="btn sec" type="button" data-act="fotos">Fotos y envío a Drive (${FOT.filter(f=>f.estado!=='subida').length} pendientes)</button>
    <button class="btn sec" type="button" data-act="regs">Registros y exportación</button><button class="btn" type="button" data-exp="xlsx">Descargar Excel</button><button class="btn" type="button" data-act="xlsdrive">Enviar Excel a Drive</button></div>
    ${S.xlsEnv?`<p class="note" style="margin-top:8px">Último Excel enviado: ${esc(fdt(S.xlsEnv))}</p>`:''}
-   <details style="margin-top:12px"><summary class="note" style="cursor:pointer;min-height:40px">Reiniciar datos de este teléfono</summary><p class="note" style="margin:6px 0">Borra del teléfono las playas, entrevistas, recorridos y fotos para empezar de cero y que la app cargue más rápido. Lo que ya está en Drive no se borra. Antes de reiniciar se envía el Excel a Drive.</p><button class="btn danger" type="button" data-act="reset">Reiniciar datos</button></details></div>`;
+   <details style="margin-top:12px"><summary class="note" style="cursor:pointer;min-height:40px">Reiniciar datos de este teléfono</summary><p class="note" style="margin:6px 0">Borra del teléfono las playas, entrevistas, recorridos y fotos para empezar de cero y que la app cargue más rápido. Lo que ya está en Drive no se borra. Antes de reiniciar se envía el Excel a Drive.</p><button class="btn danger" type="button" data-act="reset">Reiniciar datos</button></details></div>
+  <div class="card todo"><h2>Enviar todo a Drive</h2><p class="note">Envía de una vez todo lo que hay en este teléfono, sin importar el nivel de avance: fotos pendientes, mediciones, recorridos GPS y el Excel con todos los datos capturados.</p>
+   <button class="btn big" type="button" data-act="todo">Enviar todo</button><div id="todoMsg" class="note" style="margin-top:8px"></div></div>`;
 }
 function selHTML(){
   if(S.active)return '';
@@ -698,6 +701,7 @@ document.addEventListener('click',async ev=>{
   if(k==='cfg'){S.cfg.url=$('#cfgUrl').value.trim();S.cfg.token=$('#cfgTok').value.trim();if(!URL_OK(S.cfg.url)){toast('La URL debe empezar con https://script.google.com/macros/s/ y terminar en /exec');return}save();const r=await post({accion:'ping'});toast(r&&r.ok?(r.opaco?'Solicitud enviada; el servicio no devolvió confirmación':'Conexión correcta con Drive'):'No hay conexión con el servicio')}
   if(k==='setpersona'){const v=(g.closest('.persona')?.querySelector('input')?.value||'').trim();if(v.length<3){toast('Escribe tu nombre completo');return}S.cfg.persona=v;if(S.active)A().A08=v;save();render(false);toast('Nombre guardado: '+v)}
   if(k==='pegarcon'){const v=g.parentElement.querySelector('.conIn')?.value||'';if(leerConexion(v)){save();render(false);toast('Cuestionario conectado con Drive');autoSync()}else toast('Ese no es el enlace de conexión. Debe contener «#conectar=».');return}
+  if(k==='todo'){await enviarTodo();return}
   if(k==='xlsdrive'){await enviarExcel(false);return}
   if(k==='reset'){const pend=FOT.filter(f=>f.estado!=='subida').length;
     if(pend&&!confirm('Hay '+pend+' foto(s) sin enviar a Drive. Si reinicias, se perderán.\n\n¿Quieres continuar de todos modos?'))return;
@@ -862,7 +866,7 @@ ${fotos.map(f=>`<Placemark><name>${x(f.nombre)}</name><styleUrl>#foto</styleUrl>
 <Style id="ruta"><LineStyle><color>ff8a5d0b</color><width>4</width></LineStyle></Style><Style id="foto"><IconStyle><color>ff45beff</color><scale>0.9</scale></IconStyle></Style><Style id="med"><LineStyle><color>ff1f6fe8</color><width>4</width></LineStyle><PolyStyle><color>551f6fe8</color></PolyStyle></Style>
 ${body}</Document></kml>`;
 }
-const kmlName=k=>'Recorrido_'+k.toUpperCase()+'_'+slug(S.cfg.persona)+'_'+S.dev+'_'+stamp()+'.kml';
+const kmlName=k=>'Recorrido_'+k.toUpperCase()+'_'+slug(S.cfg.persona)+'_'+S.dev+'_parte'+(S.parte||1)+'.kml';
 
 // ===== Envío a Drive =====
 async function post(p,quiet){
@@ -881,6 +885,7 @@ async function syncFotos(quiet,solo){
     const r=await post({accion:'foto',playa:f.playa,carpeta:f.carpeta,nombre:f.nombre,comentario:'Tomada por: '+(f.persona||'')+(f.coment?' · '+f.coment:''),lat:f.lat,lon:f.lon,acc:f.acc,mime:'image/jpeg',data:await b64(blob)},quiet);
     if(r&&r.ok){f.estado='subida';f.envio=r.opaco?'sin confirmación':'confirmado';f.url=r.url||'';await idbPut(f);ok++}else{bad++;if(!navigator.onLine)break}}
   syncing=false;if(!quiet||ok){render(false);toast(ok+' foto(s) enviada(s) a Drive'+(bad?', '+bad+' con error':''))}
+  return {ok,bad};
 }
 
 // ===== Exportación =====
@@ -948,6 +953,25 @@ async function enviarExcel(quiet){
   if(r&&r.ok){S.xlsEnv=new Date().toISOString();save();if(!quiet)render(false);toast(r.opaco?'Excel enviado (sin confirmación del servicio)':'Excel guardado en Drive: '+excelName());return true}
   if(r&&/no reconocida/i.test(r.error||''))toast('Falta actualizar el servicio de Drive (Apps Script) para recibir el Excel');else toast('No se pudo enviar el Excel'+(r&&r.error?': '+r.error:''));
   return false}
+
+let enviandoTodo=false;
+async function enviarTodo(){
+  if(enviandoTodo)return;
+  if(!URL_OK(S.cfg.url)){toast('Este teléfono no está conectado con Drive. Pega el enlace de conexión en «Fotos y envío a Drive».');return}
+  if(!navigator.onLine){toast('Sin internet: intenta cuando haya conexión');return}
+  enviandoTodo=true;const msg=t=>{const e=$('#todoMsg');if(e)e.textContent=t};const btn=document.querySelector('[data-act=todo]');if(btn){btn.disabled=true;btn.textContent='Enviando…'}
+  const res=[];
+  try{
+    const pf=FOT.filter(f=>f.estado!=='subida').length;
+    if(pf){msg('Enviando fotos ('+pf+')…');while(syncing)await new Promise(r=>setTimeout(r,500));const r=await syncFotos(true);res.push('Fotos: '+(r?r.ok:0)+' de '+pf+' enviada(s)')}else res.push('Fotos: nada pendiente');
+    let mt=0,mo=0;for(const k of Object.keys(S.regs))for(const m of medsDe(k))if(m.fin&&m.estado!=='enviada'&&(m.pts||[]).length>1){mt++;msg('Enviando mediciones ('+mt+')…');if(await medSend(k,m,true))mo++}
+    res.push(mt?'Mediciones: '+mo+' de '+mt+' enviada(s)':'Mediciones: nada pendiente');
+    let rt=0,ro=0;for(const k of Object.keys(S.regs))if(ptsDe(k)){rt++;msg('Enviando recorridos GPS ('+rt+')…');const x=await post({accion:'kml',playa:S.regs[k].a.A01,nombre:kmlName(k),data:kml([k])},true);if(x&&x.ok)ro++}
+    res.push(rt?'Recorridos GPS: '+ro+' de '+rt+' enviado(s)':'Recorridos GPS: no hay');
+    if(Object.keys(S.regs).length||Object.values(S.ents).some(l=>l.length)){msg('Enviando Excel…');res.push(await enviarExcel(true)?'Excel: enviado':'Excel: no se pudo enviar')}else res.push('Excel: no hay datos');
+  }finally{enviandoTodo=false}
+  render(false);const e=$('#todoMsg');if(e)e.innerHTML=res.map(esc).join('<br>');toast('Envío terminado');
+}
 
 // ===== Conexión y arranque =====
 $('#logo').innerHTML=ICON.logo;
