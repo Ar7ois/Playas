@@ -57,6 +57,7 @@ html,body{margin:0;height:100%;font-family:"Noto Sans",system-ui,sans-serif;colo
 .capa-pop dt{color:var(--tx2);font-weight:600}
 .capa-pop dd{margin:0}
 .capa-pop h4{margin:0 0 6px;font-size:13px;color:var(--guinda-o)}
+.capa-pop .pop-otros{margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:11.5px;line-height:1.45;color:var(--tx2);max-height:170px;overflow:auto}
 .legend .row{display:flex;align-items:center;gap:6px;margin:3px 0;color:var(--tx2);font-size:11px;line-height:1.25}
 .legend .sw{width:12px;height:12px;border-radius:3px;flex:none;border:1.5px solid rgba(0,0,0,.15)}
 .legend .dot{width:13px;height:13px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
@@ -418,6 +419,8 @@ ul.acc li::before{content:"";position:absolute;left:10px;top:12px;width:14px;hei
     <label class="lchk"><input type="checkbox" data-capa="zofemat"><span class="ln"><i style="border-top:2.5px solid #1E6FD9"></i><i style="border-top:2.5px dashed #FF4FA3"></i></span>ZOFEMAT</label>
     <div class="lsub"><span><i style="border-top:2.5px solid #1E6FD9"></i>Pleamar máxima</span><span><i style="border-top:2.5px dashed #FF4FA3"></i>Zona federal</span></div>
     <label class="lchk"><input type="checkbox" data-capa="accesos"><span class="ln"><i style="border-top:4px solid #E3001B;border-radius:2px"></i></span>Accesos ZOFEMAT-SEMARNAT</label>
+    <label class="lchk"><input type="checkbox" data-capa="poligonales"><span class="sw" style="background:rgba(255,212,0,.3);border:2px solid #FFD400"></span>Poligonales</label>
+    <label class="lchk"><input type="checkbox" data-capa="permisionarios"><span class="pt" style="background:#8E44AD"></span>Permisionarios</label>
     <label class="lchk"><input type="checkbox" data-capa="modulos"><span class="mi"><img src="img/icono_modulo.svg" alt=""></span>Módulos</label>
   </div>
   <div class="lbase">
@@ -578,14 +581,26 @@ const modIcon=L.divIcon({className:'',html:'<div class="mod-ic"><img src="img/ic
     mk.addTo(modLayer); (modBy[m.num]=modBy[m.num]||[]).push(mk);
   });
 });
-const CAPAL={concesiones:concLayer,zofemat:zofLayer,accesos:accLayer,modulos:modLayer,delim:delimLayer,zonas:zonasLayer,lbl:lbl};
+/* Poligonales y Permisionarios */
+const polLayer=L.geoJSON(CAPAS.poligonales,{pane:'capas',
+  style:()=>({color:'#FFD400',weight:1.8,fillColor:'#FFD400',fillOpacity:.28}),
+  onEachFeature:(f,l)=>{const p=f.properties, sup=p.sup_m2!==''&&!isNaN(+p.sup_m2)?(+p.sup_m2).toFixed(2):p.sup_m2;
+    l.bindTooltip(`Poligonal · ${escC(p.Con_nom||p.nombre||'')}`,{sticky:true});
+    l.bindPopup(`<div class="capa-pop"><h4>Poligonal</h4>${dl([['ID',p.ID_VAA],['Playa',p.Con_nom],['Superficie (m²)',sup],['Permisionario',p.Nom_Per_tr]])}${p.otros?`<div class="pop-otros">${p.otros.split('|').map(s=>s.trim()).filter(Boolean).map(s=>`<div>${escC(s)}</div>`).join('')}</div>`:''}</div>`,{maxWidth:340});
+    l.on('mouseover',()=>l.setStyle({fillOpacity:.5})); l.on('mouseout',()=>polLayer.resetStyle(l));}});
+const permLayer=L.geoJSON(CAPAS.permisionarios,{
+  pointToLayer:(f,ll)=>L.circleMarker(ll,{pane:'accesos',radius:5.5,color:'#fff',weight:1.8,fillColor:'#8E44AD',fillOpacity:1}),
+  onEachFeature:(f,l)=>{const p=f.properties;
+    l.bindTooltip(escC(p.Nom_RS),{direction:'top',offset:[0,-6]});
+    l.bindPopup(`<div class="capa-pop"><h4>Permisionario</h4>${dl([['Nombre o razón social',p.Nom_RS],['Personas',p.Personas],['Persona jurídica',p.Pers_Jurid],['Playa',p.Con_nom],['Zona',p.Zona],['Nivel',p.Nivel],['Tipo de permiso',p.Tipo_Perm],['Superficie solicitada',p.Sup_Sol],['Vigencia (inicio)',p.Vig_Inicio],['Vigencia (fin)',p.Vig_Fin]])}</div>`,{maxWidth:320});}});
+const CAPAL={poligonales:polLayer,permisionarios:permLayer,concesiones:concLayer,zofemat:zofLayer,accesos:accLayer,modulos:modLayer,delim:delimLayer,zonas:zonasLayer,lbl:lbl};
 const chks=[...document.querySelectorAll('.lchk input[data-capa]')];
 chks.forEach(c=>c.addEventListener('change',()=>{const ly=CAPAL[c.dataset.capa]; c.checked?ly.addTo(map):map.removeLayer(ly);
   if(c.dataset.capa==='libre'){zonifOn=c.checked;syncZonif();}}));
 function syncChks(){chks.forEach(c=>c.checked=map.hasLayer(CAPAL[c.dataset.capa]));}
 
 zonifCtl.addTo(map);
-L.control.layers({'Satélite':sat,'Calles':calles},{'Nombres de lugares':lbl,'Zonas':zonasLayer,'Delimitación de playas':delimLayer,'Puntos de playa':playasLayer,'Concesiones':concLayer,'ZOFEMAT':zofLayer,'Accesos ZOFEMAT-SEMARNAT':accLayer,'Módulos':modLayer},{position:'topright',collapsed:true}).addTo(map);
+L.control.layers({'Satélite':sat,'Calles':calles},{'Nombres de lugares':lbl,'Zonas':zonasLayer,'Delimitación de playas':delimLayer,'Puntos de playa':playasLayer,'Concesiones':concLayer,'ZOFEMAT':zofLayer,'Accesos ZOFEMAT-SEMARNAT':accLayer,'Poligonales':polLayer,'Permisionarios':permLayer,'Módulos':modLayer},{position:'topright',collapsed:true}).addTo(map);
 map.on('overlayadd overlayremove',syncChks);
 /* Mapa base desde la simbología (celular) */
 const BASES={sat:sat,calles:calles};
@@ -833,14 +848,14 @@ let gFotos=[], gi=0;
 function abrirGaleria(n){
   const f=FICHAS[n]; gFotos=f.fotos||[];
   document.getElementById('galt').textContent=`${n}. ${f.nombre} · ${gFotos.length} fotos`;
-  galg.innerHTML=gFotos.map((x,i)=>`<button class="gi" data-i="${i}"><img loading="lazy" src="${x.t}" alt="${esc(x.c)}"><span>${esc(x.c)}</span></button>`).join('');
+  galg.innerHTML=gFotos.map((x,i)=>`<button class="gi" data-i="${i}"><img loading="lazy" src="${x.t}" alt="${esc(x.c)}"></button>`).join('');
   galg.querySelectorAll('.gi').forEach(b=>b.onclick=()=>verFoto(+b.dataset.i));
   galg.scrollTop=0; gal.classList.add('on');
 }
 function verFoto(i){
   gi=(i+gFotos.length)%gFotos.length; const x=gFotos[gi];
   const im=document.getElementById('vwi'); im.src=x.f; im.alt=x.c;
-  document.getElementById('vwc').textContent=x.c; document.getElementById('vwn').textContent=`${gi+1} / ${gFotos.length}`;
+  document.getElementById('vwc').textContent=''; document.getElementById('vwn').textContent=`${gi+1} / ${gFotos.length}`;
   vw.classList.add('on');
   [gi+1,gi-1].forEach(k=>{const y=gFotos[(k+gFotos.length)%gFotos.length]; if(y){const p=new Image(); p.src=y.f;}});
 }
