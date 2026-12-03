@@ -174,7 +174,7 @@ th{font-size:13px;color:var(--mut)}
 </head>
 <body>
 <header class="top">
-  <b><span class="logo" id="logo"></span><span class="ttl">Cuestionario de Caracterización de Playas</span></b>
+  <b><span class="ttl">Cuestionario de Caracterización de Playas</span></b>
   <span class="net" id="net">Sin conexión</span>
   <span class="net hide" id="gpsPill">● Grabando recorrido</span>
   <nav class="nav"><button type="button" id="bMenu">Menú</button><button type="button" id="bGps"><span class="lg">Recorrido </span>GPS</button><button type="button" id="bInsp">Inspección</button><button type="button" id="bAvance">Avance<span class="lg"> por playa</span></button></nav>
@@ -442,7 +442,7 @@ function aptCard(ap){const lk=aptLocked(ap),pr=aptProg(ap);return `<button type=
    ${lk?`<span class="st" style="color:var(--mut)">${esc(lk)}</span>`:`<span class="pb"><i style="width:${Math.round(pr.p*100)}%;background:${pr.st==='Completo'?'var(--v)':'var(--d)'}"></i></span><span class="st" style="color:${pr.st==='Completo'?'var(--v)':'var(--gd)'}">${esc(pr.st)}${pr.st==='Por iniciar'?'':' · '+Math.round(pr.p*100)+' %'}</span>`}${aptNote(ap)?`<span class="note">${esc(aptNote(ap))}</span>`:''}</button>`}
 function home(){
   const r=REG(),a=A();
-  return `<div class="card hcard hero"><span class="heroimg">${ICON.logo}</span>
+  return `<div class="card hcard hero">
   <h1>Cuestionario de Caracterización de Playas</h1>
   <p>Levantamiento en campo y gabinete de la caracterización de playas y de la encuesta de percepción. Funciona sin internet: lo capturado se guarda en este dispositivo y las fotos se envían a Drive cuando hay conexión.</p>
   <div class="persona" style="margin:10px 0 0"><b>Activa la ubicación del teléfono.</b> Cuando el navegador pregunte, elige «Permitir». Sin ese permiso no se graban el recorrido GPS ni las coordenadas de fotos y entrevistas.</div>
@@ -974,7 +974,7 @@ async function enviarTodo(){
 }
 
 // ===== Conexión y arranque =====
-$('#logo').innerHTML=ICON.logo;
+
 const net=()=>{const on=navigator.onLine;$('#net').textContent=on?'En línea':'Sin conexión';$('#net').style.background=on?'rgba(255,255,255,.18)':'rgba(0,0,0,.25)'};
 const autoSync=()=>{if(S.cfg.url&&navigator.onLine&&FOT.some(f=>f.estado!=='subida'))syncFotos(true)};
 window.addEventListener('online',()=>{net();autoSync()});window.addEventListener('offline',net);net();
